@@ -16,38 +16,66 @@ public class Main extends Application {
     VBox content = new VBox(10);
     ListView<String> list = new ListView<>();
 
+    String directorName = "";
+
     public void start(Stage stage) {
 
+        TextField director = new TextField();
         TextField name = new TextField();
         TextField subject = new TextField();
         TextField exp = new TextField();
         TextArea skills = new TextArea();
         TextArea motivation = new TextArea();
 
-        name.setPromptText("Name");
+        director.setPromptText("Director Name");
+        name.setPromptText("Candidate Name");
         subject.setPromptText("Subject");
         exp.setPromptText("Experience");
         skills.setPromptText("Skills");
         motivation.setPromptText("Motivation");
 
-        Button add = new Button("Add Candidate");
-        Button ai = new Button("AI Evaluate");
-        Button rank = new Button("Ranking");
-        Button chartBtn = new Button("Analytics");
+        Button add = new Button("➕ Add");
+        Button ai = new Button("🤖 AI Evaluate");
+        Button rank = new Button("🏆 Ranking");
+        Button chartBtn = new Button("📊 Analytics");
+        Button export = new Button("📄 Export Top");
 
-        VBox sidebar = new VBox(10, ai, rank, chartBtn, new Label("Applicants"), list);
-        sidebar.setStyle("-fx-background-color:#0f172a; -fx-padding:10;");
+        String btnStyle =
+                "-fx-background-color:#3b82f6;" +
+                        "-fx-text-fill:white;" +
+                        "-fx-background-radius:8;";
 
-        VBox form = new VBox(8, new Label("Add Candidate"), name, subject, exp, skills, motivation, add);
-        form.setStyle("-fx-background-color:white; -fx-padding:10;");
+        add.setStyle(btnStyle);
+        ai.setStyle(btnStyle);
+        rank.setStyle(btnStyle);
+        chartBtn.setStyle(btnStyle);
+        export.setStyle(btnStyle);
 
-        VBox center = new VBox(10, form, content);
-        center.setStyle("-fx-background-color:#f1f5f9; -fx-padding:10;");
+        VBox sidebar = new VBox(10, ai, rank, chartBtn, export, new Label("Applicants"), list);
+        sidebar.setStyle("-fx-background-color:#0f172a; -fx-padding:12; -fx-min-width:200;");
+
+        VBox form = new VBox(8,
+                new Label("Add Candidate"),
+                director,
+                name,
+                subject,
+                exp,
+                skills,
+                motivation,
+                add
+        );
+
+        form.setStyle("-fx-background-color:white; -fx-padding:12; -fx-background-radius:10;");
+
+        VBox center = new VBox(12, form, content);
+        center.setStyle("-fx-background-color:#f1f5f9; -fx-padding:12;");
 
         HBox root = new HBox(sidebar, center);
 
         add.setOnAction(e -> {
             try {
+                directorName = director.getText();
+
                 int experience = exp.getText().isEmpty() ? 0 : Integer.parseInt(exp.getText());
 
                 Candidate c = new Candidate(
@@ -94,9 +122,17 @@ public class Main extends Application {
 
                     parse(c, clean);
 
-                    Platform.runLater(() ->
-                            content.getChildren().add(UIHelper.createCard(c))
-                    );
+                    Platform.runLater(() -> {
+                        VBox card = UIHelper.createCard(c);
+
+                        Label relation = new Label(
+                                RelationDetector.check(c, directorName)
+                        );
+
+                        card.getChildren().add(relation);
+
+                        content.getChildren().add(card);
+                    });
 
                 }).start();
             }
@@ -107,7 +143,17 @@ public class Main extends Application {
 
             candidates.stream()
                     .sorted((a, b) -> b.score - a.score)
-                    .forEach(c -> content.getChildren().add(UIHelper.createCard(c)));
+                    .forEach(c -> {
+                        VBox card = UIHelper.createCard(c);
+
+                        Label relation = new Label(
+                                RelationDetector.check(c, directorName)
+                        );
+
+                        card.getChildren().add(relation);
+
+                        content.getChildren().add(card);
+                    });
         });
 
         chartBtn.setOnAction(e -> {
@@ -118,6 +164,7 @@ public class Main extends Application {
             NumberAxis y = new NumberAxis();
 
             BarChart<String, Number> chart = new BarChart<>(x, y);
+
             XYChart.Series<String, Number> series = new XYChart.Series<>();
 
             for (Candidate c : candidates) {
@@ -128,8 +175,18 @@ public class Main extends Application {
             content.getChildren().add(chart);
         });
 
+        export.setOnAction(e -> {
+
+            Candidate top = TopCandidateService.getTop(candidates);
+
+            if (top != null) {
+                PDFService.exportTopCandidate(top);
+                System.out.println("Top candidate exported!");
+            }
+        });
+
         stage.setScene(new Scene(root, 1000, 700));
-        stage.setTitle("AI Hiring System");
+        stage.setTitle("AI Hiring System PRO");
         stage.show();
     }
 
